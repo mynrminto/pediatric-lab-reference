@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+.idea/
+
+# Claude Code 設定（ローカル環境固有のパスを含むため除外）
+.claude/

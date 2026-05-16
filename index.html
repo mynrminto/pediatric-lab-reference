@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>小児血液検査 基準値ビューワー</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --panel: #ffffff;
+    --primary: #2e75b6;
+    --primary-dark: #1f4e79;
+    --accent: #6dc8e8;
+    --text: #1a2b3c;
+    --muted: #6b7a8f;
+    --border: #e1e7ef;
+    --ok: #2e7d4f;
+    --ok-bg: #e6f4ec;
+    --low: #1565c0;
+    --low-bg: #e3f0fc;
+    --high: #c62828;
+    --high-bg: #fde8e8;
+    --warn: #d4a017;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    font-feature-settings: "palt";
+    line-height: 1.55;
+  }
+  header {
+    background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+    color: #fff;
+    padding: 28px 32px 22px;
+    box-shadow: 0 2px 8px rgba(31, 78, 121, 0.15);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 0.5px;
+    font-weight: 700;
+  }
+  header p {
+    margin: 6px 0 0;
+    font-size: 13px;
+    opacity: 0.9;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px 24px 80px;
+  }
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: flex-end;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label {
+    font-size: 12px; color: var(--muted);
+    font-weight: 600; letter-spacing: 0.3px;
+  }
+  select, input[type="number"] {
+    font: inherit;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    transition: border 0.15s, box-shadow 0.15s;
+    min-width: 120px;
+  }
+  select:focus, input[type="number"]:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(46, 117, 182, 0.18);
+  }
+  .gender-toggle { display: flex; gap: 0; border: 1.5px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .gender-toggle button {
+    border: none; background: #fff; padding: 9px 18px;
+    font: inherit; cursor: pointer; color: var(--muted);
+    transition: background 0.15s, color 0.15s;
+  }
+  .gender-toggle button.active {
+    background: var(--primary); color: #fff; font-weight: 600;
+  }
+  .gender-toggle button:not(.active):hover { background: #eef3f9; }
+
+  .summary {
+    margin-left: auto;
+    text-align: right;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .summary strong { color: var(--text); font-size: 14px; }
+
+  .actions {
+    display: flex; gap: 10px;
+  }
+  .btn {
+    border: 1.5px solid var(--border);
+    background: #fff;
+    padding: 9px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #eef3f9; color: var(--primary); border-color: var(--primary); }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: var(--primary-dark); color: #fff; }
+
+  .category-section {
+    margin-bottom: 26px;
+  }
+  .category-title {
+    font-size: 14px; font-weight: 700;
+    color: var(--primary-dark);
+    margin: 0 0 10px;
+    padding-left: 12px;
+    border-left: 4px solid var(--primary);
+  }
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  thead th {
+    background: #f5f8fc;
+    color: var(--primary-dark);
+    font-weight: 600;
+    font-size: 12px;
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #f0f3f8;
+    vertical-align: middle;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #fafcfe; }
+  td.test-name { font-weight: 600; }
+  td.test-name .en {
+    font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 6px;
+  }
+  td.unit { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  td.range {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  td.range .sep { color: var(--muted); padding: 0 4px; }
+
+  td.value-cell { width: 130px; }
+  td.value-cell input {
+    width: 100%;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    padding: 7px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    font: inherit;
+    transition: all 0.15s;
+  }
+  td.value-cell input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(46,117,182,0.15); }
+
+  td.judgement {
+    width: 110px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .badge-ok    { background: var(--ok-bg);   color: var(--ok); }
+  .badge-low   { background: var(--low-bg);  color: var(--low); }
+  .badge-high  { background: var(--high-bg); color: var(--high); }
+
+  tr.row-low td.value-cell input  { border-color: var(--low);  background: var(--low-bg); }
+  tr.row-high td.value-cell input { border-color: var(--high); background: var(--high-bg); }
+  tr.row-ok td.value-cell input   { border-color: var(--ok);   background: var(--ok-bg); }
+
+  .note-icon {
+    color: var(--warn); cursor: help; margin-left: 4px;
+    font-size: 12px;
+  }
+
+  footer {
+    margin-top: 40px;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  footer a { color: var(--primary); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 700px) {
+    .controls { gap: 14px; }
+    .summary { margin-left: 0; text-align: left; width: 100%; }
+    table { font-size: 13px; }
+    thead th, tbody td { padding: 8px 10px; }
+    td.value-cell { width: 95px; }
+    td.judgement { width: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>小児血液検査 基準値ビューワー</h1>
+  <p>年齢・性別を選ぶと、日本人小児の正常値が一覧で確認できます。値を入力すると正常範囲を色分け表示します。</p>
+</header>
+
+<div class="container">
+
+  <div class="controls">
+    <div class="field">
+      <label>年齢</label>
+      <select id="age-select"></select>
+    </div>
+    <div class="field">
+      <label>性別</label>
+      <div class="gender-toggle" id="gender-toggle">
+        <button data-gender="male" class="active">男児</button>
+        <button data-gender="female">女児</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="clear-btn">入力クリア</button>
+    </div>
+    <div class="summary" id="summary">
+      <div><strong id="summary-count">0</strong> / <span id="summary-total">0</span> 項目入力済</div>
+      <div><span style="color: var(--ok);">●</span> 範囲内 <strong id="summary-ok">0</strong>
+           <span style="color: var(--low);">●</span> 低値 <strong id="summary-low">0</strong>
+           <span style="color: var(--high);">●</span> 高値 <strong id="summary-high">0</strong></div>
+    </div>
+  </div>
+
+  <div id="tables"></div>
+
+  <footer>
+    <strong>データ出典:</strong>
+    田中敏章, 山下敦, 市原清志: 潜在基準値抽出法による小児臨床検査基準範囲の設定. 日本小児科学会雑誌 112(7): 1117-1132, 2008.<br>
+    奥山虎之 (国立成育医療研究センター 臨床検査部) 小児臨床検査基準値. 小児科学レクチャー vol.3 no.2 2013, p.531-543.<br>
+    クレアチニンのみ: Uemura O, et al. Clin Exp Nephrol 15: 694-699, 2011.<br>
+    詳細出典・全項目一覧は <a href="reports/小児血液検査_基準値レファレンス.docx">reports/小児血液検査_基準値レファレンス.docx</a> を参照。<br>
+    <em>※本アプリは臨床判断を代替するものではありません。最終的な解釈は担当医・施設基準値に基づいてください。</em>
+  </footer>
+</div>
+
+<script src="data/reference_values.js"></script>
+<script>
+  // ========== 状態 ==========
+  const state = {
+    months: 12,        // 既定: 1歳
+    gender: 'male',
+    values: {}         // testId -> 数値
+  };
+
+  // ========== 初期化 ==========
+  function initAgeSelect() {
+    const sel = document.getElementById('age-select');
+    AGE_OPTIONS.forEach(opt => {
+      const o = document.createElement('option');
+      o.value = opt.months;
+      o.textContent = opt.label;
+      if (opt.months === state.months) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', e => {
+      state.months = Number(e.target.value);
+      render();
+    });
+  }
+
+  function initGenderToggle() {
+    const toggle = document.getElementById('gender-toggle');
+    toggle.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      state.gender = btn.dataset.gender;
+      toggle.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      render();
+    });
+  }
+
+  function initClear() {
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      state.values = {};
+      render();
+    });
+  }
+
+  // ========== 描画 ==========
+  function render() {
+    const root = document.getElementById('tables');
+    root.innerHTML = '';
+
+    // カテゴリ別にグルーピング
+    const categories = [];
+    const seen = new Set();
+    TESTS.forEach(t => {
+      if (!seen.has(t.category)) { seen.add(t.category); categories.push(t.category); }
+    });
+
+    categories.forEach(cat => {
+      const section = document.createElement('section');
+      section.className = 'category-section';
+      const title = document.createElement('h2');
+      title.className = 'category-title';
+      title.textContent = cat;
+      section.appendChild(title);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      const table = document.createElement('table');
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>検査項目</th>
+            <th>単位</th>
+            <th>基準範囲</th>
+            <th style="text-align:right;">入力値</th>
+            <th style="text-align:center;">判定</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      const tbody = table.querySelector('tbody');
+
+      TESTS.filter(t => t.category === cat).forEach(test => {
+        tbody.appendChild(renderRow(test));
+      });
+
+      wrap.appendChild(table);
+      section.appendChild(wrap);
+      root.appendChild(section);
+    });
+
+    updateSummary();
+  }
+
+  function renderRow(test) {
+    const tr = document.createElement('tr');
+    tr.dataset.testId = test.id;
+
+    const r = getRange(test, state.months, state.gender);
+    const range = r ? r.range : null;
+    const anchorMonths = r ? r.anchorMonths : null;
+    const anchorLabel = anchorMonths !== null
+      ? AGE_OPTIONS.find(o => o.months === anchorMonths)?.label || `${anchorMonths}ヵ月`
+      : '—';
+    const anchoredHint = (range && anchorMonths !== state.months)
+      ? `<span class="note-icon" title="この年齢の専用区分は無いため「${anchorLabel}」の基準値を表示しています">⚠</span>`
+      : '';
+
+    const noteHint = test.note
+      ? `<span class="note-icon" title="${escapeHtml(test.note)}">ⓘ</span>`
+      : '';
+
+    const value = state.values[test.id];
+    const judge = (range && value !== undefined && value !== null && !isNaN(value))
+      ? evaluate(value, range[0], range[1])
+      : null;
+
+    if (judge === 'ok')   tr.classList.add('row-ok');
+    if (judge === 'low')  tr.classList.add('row-low');
+    if (judge === 'high') tr.classList.add('row-high');
+
+    tr.innerHTML = `
+      <td class="test-name">
+        ${escapeHtml(test.name)}<span class="en">${escapeHtml(test.nameEn)}</span>${noteHint}
+      </td>
+      <td class="unit">${escapeHtml(test.unit)}</td>
+      <td class="range">
+        ${range
+          ? `${fmt(range[0])}<span class="sep">〜</span>${fmt(range[1])}${anchoredHint}`
+          : '<span style="color:var(--muted);">—</span>'}
+      </td>
+      <td class="value-cell">
+        <input type="number" step="any" inputmode="decimal" value="${value ?? ''}" />
+      </td>
+      <td class="judgement">${renderBadge(judge)}</td>
+    `;
+
+    const input = tr.querySelector('input');
+    input.addEventListener('input', e => {
+      const v = e.target.value;
+      if (v === '' || v === null) {
+        delete state.values[test.id];
+      } else {
+        state.values[test.id] = Number(v);
+      }
+      // 入力欄は再生成せず、行のクラスと判定セルだけを更新（フォーカス維持＆type=number対応）
+      updateRowJudgement(tr, test);
+      updateSummary();
+    });
+
+    return tr;
+  }
+
+  function updateRowJudgement(tr, test) {
+    const r = getRange(test, state.months, state.gender);
+    const range = r ? r.range : null;
+    const value = state.values[test.id];
+    const judge = (range && value !== undefined && value !== null && !isNaN(value))
+      ? evaluate(value, range[0], range[1])
+      : null;
+
+    tr.classList.remove('row-ok', 'row-low', 'row-high');
+    if (judge === 'ok')   tr.classList.add('row-ok');
+    if (judge === 'low')  tr.classList.add('row-low');
+    if (judge === 'high') tr.classList.add('row-high');
+
+    const judgeCell = tr.querySelector('td.judgement');
+    if (judgeCell) judgeCell.innerHTML = renderBadge(judge);
+  }
+
+  function renderBadge(judge) {
+    if (judge === 'ok')   return '<span class="badge badge-ok">範囲内</span>';
+    if (judge === 'low')  return '<span class="badge badge-low">低値 ↓</span>';
+    if (judge === 'high') return '<span class="badge badge-high">高値 ↑</span>';
+    return '<span style="color:var(--muted); font-weight:400;">—</span>';
+  }
+
+  function evaluate(value, lo, hi) {
+    if (value < lo) return 'low';
+    if (value > hi) return 'high';
+    return 'ok';
+  }
+
+  function fmt(v) {
+    if (v === null || v === undefined) return '—';
+    if (Number.isInteger(v)) return String(v);
+    return v.toString();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+
+  function updateSummary() {
+    let total = TESTS.length;
+    let ok = 0, low = 0, high = 0, count = 0;
+    TESTS.forEach(t => {
+      const v = state.values[t.id];
+      if (v === undefined || v === null || isNaN(v)) return;
+      const r = getRange(t, state.months, state.gender);
+      if (!r) return;
+      count++;
+      const j = evaluate(v, r.range[0], r.range[1]);
+      if (j === 'ok') ok++;
+      else if (j === 'low') low++;
+      else if (j === 'high') high++;
+    });
+    document.getElementById('summary-count').textContent = count;
+    document.getElementById('summary-total').textContent = total;
+    document.getElementById('summary-ok').textContent = ok;
+    document.getElementById('summary-low').textContent = low;
+    document.getElementById('summary-high').textContent = high;
+  }
+
+  // ========== 起動 ==========
+  initAgeSelect();
+  initGenderToggle();
+  initClear();
+  render();
+</script>
+</body>
+</html>
